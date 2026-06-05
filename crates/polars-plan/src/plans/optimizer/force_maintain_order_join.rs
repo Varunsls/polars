@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use polars_error::PolarsResult;
-use polars_ops::frame::{JoinType, MaintainOrderJoin};
+use polars_ops::frame::MaintainOrderJoin;
 
 use crate::plans::{IR, OptimizationRule};
 
