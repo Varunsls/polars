@@ -6315,6 +6315,7 @@ class DataFrame:
 
         optimizations = QueryOptFlags._eager()
         optimizations.slice_pushdown = True
+        optimizations.predicate_pushdown = True
 
         return (
             self.lazy()
@@ -6400,6 +6401,7 @@ class DataFrame:
 
         optimizations = QueryOptFlags._eager()
         optimizations.slice_pushdown = True
+        optimizations.predicate_pushdown = True
 
         return (
             self.lazy()
