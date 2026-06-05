@@ -196,7 +196,6 @@ pub fn lower_ir(
     // into the in-memory engine, as that performs the selection of columns.
     if ir_node
         .inputs()
-        .take(8)
         .any(|node| matches!(ir_arena.get(node), IR::ExtContext { .. }))
     {
         return lower_subtree_to_inmem_engine(
