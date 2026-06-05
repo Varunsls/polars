@@ -38,7 +38,7 @@ pub fn resolve_join(
         && options.args.maintain_order == MaintainOrderJoin::None
     {
         // Forcibly match default order-maintaining behavior of in-mem engine.
-        options.args.maintain_order = if let JoinType::Full = options.args.how {
+        options.args.maintain_order = if let JoinType::Full | JoinType::Inner = options.args.how {
             MaintainOrderJoin::RightLeft
         } else {
             MaintainOrderJoin::LeftRight
