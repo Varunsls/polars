@@ -34,6 +34,13 @@ pub fn resolve_join(
     mut options: JoinOptionsIR,
     ctxt: &mut DslConversionContext,
 ) -> PolarsResult<(Node, Node)> {
+    if ctxt.opt_flags.contains(OptFlags::AUTO_SELECTED_STREAMING)
+        && options.args.maintain_order == MaintainOrderJoin::None
+    {
+        // Forcibly match default order-maintaining behavior of in-mem engine.
+        options.args.maintain_order = MaintainOrderJoin::LeftRight;
+    }
+
     if !predicates.is_empty() {
         feature_gated!("iejoin", {
             debug_assert!(left_on.is_empty() && right_on.is_empty());
