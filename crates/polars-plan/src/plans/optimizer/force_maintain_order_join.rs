@@ -18,15 +18,14 @@ impl OptimizationRule for ForceMaintainOrderJoin {
             return Ok(None);
         };
 
-        Arc::make_mut(options).args.maintain_order = match options.args.maintain_order {
-            MaintainOrderJoin::None => match options.args.how {
-                JoinType::Full => MaintainOrderJoin::RightLeft,
-                _ => MaintainOrderJoin::LeftRight,
-            },
+        let maintain_order = match options.args.maintain_order {
+            MaintainOrderJoin::None => MaintainOrderJoin::LeftRight,
             MaintainOrderJoin::Left => MaintainOrderJoin::LeftRight,
             MaintainOrderJoin::Right => MaintainOrderJoin::RightLeft,
             MaintainOrderJoin::LeftRight | MaintainOrderJoin::RightLeft => return Ok(None),
         };
+
+        Arc::make_mut(options).args.maintain_order = maintain_order;
 
         Ok(Some(ir_arena.take(node)))
     }
