@@ -2296,6 +2296,22 @@ def test_fixed_size_binary(
     assert_frame_equal(loaded, df)
 
 
+def test_fixed_size_binary_statistics() -> None:
+    values = [bytes([i]) * 16 for i in range(8)]
+    tbl = pa.table(
+        {"a": values},
+        schema=pa.schema([pa.field("a", pa.binary(length=16), nullable=False)]),
+    )
+
+    f = io.BytesIO()
+    pq.write_table(tbl, f, row_group_size=2)
+    f.seek(0)
+
+    result = pl.scan_parquet(f).filter(pl.col("a") == values[3]).collect()
+    expected = pl.DataFrame({"a": [values[3]]})
+    assert_frame_equal(result, expected)
+
+
 def test_decode_f16() -> None:
     values = [float("nan"), 0.0, 0.5, 1.0, 1.5]
 

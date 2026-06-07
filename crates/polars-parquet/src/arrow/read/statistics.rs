@@ -318,8 +318,8 @@ pub fn deserialize_all(
 
             macro_rules! rmap {
                 ($expect:ident, $map:expr, $arr:ty$(, $arg:expr)?) => {{
-                    let mut min_arr = <$arr>::with_capacity(row_groups.len()$(, $arg)?);
-                    let mut max_arr = <$arr>::with_capacity(row_groups.len()$(, $arg)?);
+                    let mut min_arr = <$arr>::with_capacity($($arg,)? row_groups.len());
+                    let mut max_arr = <$arr>::with_capacity($($arg,)? row_groups.len());
 
                     for rg in row_groups {
                         let column = &rg.parquet_columns()[field_idx];
@@ -599,5 +599,70 @@ pub fn deserialize<'a>(
                     }))
                 }))
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Cursor;
+    use std::sync::Arc;
+
+    use arrow::array::FixedSizeBinaryArray;
+    use arrow::datatypes::ArrowSchema;
+    use arrow::record_batch::RecordBatchT;
+    use polars_buffer::Buffer;
+    use polars_error::PolarsResult;
+
+    use super::*;
+    use crate::parquet::read::read_metadata;
+    use crate::write::{
+        CompressionOptions, Encoding, FileWriter, RowGroupIterator, StatisticsOptions, Version,
+        WriteOptions,
+    };
+
+    #[test]
+    fn fixed_size_binary_statistics_use_field_width() -> PolarsResult<()> {
+        const WIDTH: usize = 16;
+        let field = Field::new("a".into(), ArrowDataType::FixedSizeBinary(WIDTH), false);
+        let schema = ArrowSchema::from_iter([field.clone()]);
+        let options = WriteOptions {
+            statistics: StatisticsOptions::full(),
+            compression: CompressionOptions::Uncompressed,
+            version: Version::V1,
+            data_page_size: None,
+        };
+
+        let batches = (0..4).map(|row_group| {
+            let values = (0..2)
+                .flat_map(|row| vec![(row_group * 2 + row) as u8; WIDTH])
+                .collect::<Vec<_>>();
+            let array =
+                FixedSizeBinaryArray::new(field.dtype().clone(), values.into(), None).arced();
+            RecordBatchT::try_new(2, Arc::new(schema.clone()), vec![array])
+        });
+        let row_groups = RowGroupIterator::try_new(
+            batches,
+            &schema,
+            options,
+            Buffer::from_iter([vec![Encoding::Plain]]),
+        )?;
+
+        let mut writer = FileWriter::try_new(Cursor::new(Vec::new()), schema.clone(), options)?;
+        for row_group in row_groups {
+            writer.write(2, row_group?)?;
+        }
+        writer.end(None)?;
+
+        let mut parquet = writer.into_inner();
+        parquet.set_position(0);
+        let metadata = read_metadata(&mut parquet)?;
+        let statistics =
+            deserialize_all(&field, &metadata.row_groups, 0, &metadata.footer_buf)?.unwrap();
+
+        assert_eq!(statistics.min_value.dtype(), field.dtype());
+        assert_eq!(statistics.min_value.len(), 4);
+        assert_eq!(statistics.max_value.dtype(), field.dtype());
+        assert_eq!(statistics.max_value.len(), 4);
+        Ok(())
     }
 }
